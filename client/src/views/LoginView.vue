@@ -10,13 +10,20 @@ const form = reactive({ username: '', password: '' });
 const errors = ref({});
 const error = ref(null);
 const busy = ref(false);
+const slow = ref(false);
 const formEl = ref(null);
 
 async function submit() {
   if (busy.value) return;
   busy.value = true;
+  // The live demo runs on a free server that sleeps when nobody uses it,
+  // so the first login can take up to a minute. After 3 seconds, say so,
+  // so it doesn't look broken.
+  const slowTimer = setTimeout(() => { slow.value = true; }, 3000);
   const failed = await auth.login(form.username, form.password);
+  clearTimeout(slowTimer);
   busy.value = false;
+  slow.value = false;
   if (!failed) return; // App.vue switches to the orders screen.
 
   errors.value = failed.fields;
@@ -76,6 +83,9 @@ const FIELDS = [
         {{ busy ? 'Logging in…' : 'Log in' }}
       </BaseButton>
 
+      <p v-if="slow" role="status" class="text-center text-meta/[1.4] text-muted">
+        The demo server is waking up. This can take up to a minute the first time.
+      </p>
       <p class="text-center text-xs/[1.4] text-muted">The demo login is in the README.</p>
     </form>
   </main>
