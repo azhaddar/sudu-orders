@@ -106,20 +106,22 @@ export const useOrdersStore = defineStore('orders', {
       return this.load();
     },
 
-    // Returns null on success, or the per-field messages for the form to
-    // show next to each input.
+    // Returns { order } on success, or { fields } with the per-field
+    // messages for the form to show next to each input.
+    // Success has no message-bar text: the confirmation dialog shows it,
+    // and screen readers would otherwise hear it twice.
     async create(input) {
       try {
         const order = await createOrder(input);
-        this.notice = { kind: 'success', text: `Order ${formatOrderId(order.id)} created as ${order.status}.` };
+        this.notice = null;
         await this.load();
-        return null;
+        return { order };
       } catch (err) {
         // Field problems are shown next to each field already. The message
         // bar is only for errors that don't belong to a field, like the
         // server being unreachable.
         if (!err.fields) this.notice = { kind: 'error', text: err.message };
-        return err.fields ?? {};
+        return { fields: err.fields ?? {} };
       }
     },
 

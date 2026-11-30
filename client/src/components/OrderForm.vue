@@ -8,7 +8,8 @@ import { todayInFactory } from '../format.js';
 // user is typing, so keeping the submit and the error handling here means
 // none of that has to be passed up and back down through the parent.
 const store = useOrdersStore();
-// Tells the page an order was saved, so it can close the form on smaller screens.
+// Tells the page an order was saved (with the new order), so it can show
+// the confirmation.
 const emit = defineEmits(['created']);
 
 const FIELDS = [
@@ -28,21 +29,24 @@ const submitting = ref(false);
 const formEl = ref(null);
 
 async function submit() {
+  // Ignore extra clicks or Enter presses while the first save is running.
+  if (submitting.value) return;
   submitting.value = true;
-  const fieldErrors = await store.create({
+  const { order, fields } = await store.create({
     productName: form.productName,
     // An empty number box gives '', so send null instead of an empty string.
     quantity: form.quantity === '' ? null : form.quantity,
     dueDate: form.dueDate,
   });
   submitting.value = false;
-  errors.value = fieldErrors ?? {};
+  errors.value = fields ?? {};
 
-  // On success clear the form. On failure keep what was typed, so nothing
-  // has to be entered again.
-  if (!fieldErrors) {
+  // On success clear the form and hand the new order to the page, which
+  // shows the confirmation. On failure keep what was typed, so nothing has
+  // to be entered again.
+  if (order) {
     Object.assign(form, blank());
-    emit('created');
+    emit('created', order);
     return;
   }
   // Put the cursor in the first field that needs fixing, so keyboard and
@@ -82,7 +86,10 @@ async function submit() {
       </p>
     </div>
 
-    <BaseButton type="submit" variant="primary" class="w-full" :disabled="submitting">
+    <!-- aria-disabled rather than disabled: a disabled button drops keyboard
+         focus, so after the confirmation closes the browser would have
+         nowhere to return it. The guard in submit() stops double saves. -->
+    <BaseButton type="submit" variant="primary" class="w-full" :aria-disabled="submitting ? 'true' : undefined">
       {{ submitting ? 'Creating…' : 'Create order' }}
     </BaseButton>
   </form>

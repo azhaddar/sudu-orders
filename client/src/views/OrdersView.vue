@@ -5,6 +5,7 @@ import { SORT_OPTIONS, todayInFactory, plural } from '../format.js';
 import OrderTable from '../components/OrderTable.vue';
 import OrderForm from '../components/OrderForm.vue';
 import BaseButton from '../components/BaseButton.vue';
+import SuccessDialog from '../components/SuccessDialog.vue';
 import searchIcon from '../assets/icon-search.svg';
 
 // The whole orders screen. It reads everything from the store and passes
@@ -49,11 +50,22 @@ const lastShown = computed(() => store.offset + store.items.length);
 const formOpen = ref(false);
 const newOrderButton = ref(null);
 
-// After saving on a smaller screen, close the form so the list (and the
-// new order in it) comes back into view. The button that was pressed is now
-// hidden, so move keyboard focus back to "New order" instead of losing it.
-// On wide screens the form stays where it is.
-async function onCreated() {
+// The order just created, shown in the confirmation dialog. null = closed.
+const createdOrder = ref(null);
+
+// "Create another": the form is still open and empty, so put the cursor in
+// its first field.
+// "Done" (or Esc): on a smaller screen, close the form so the list and the
+// new order come back into view, and move keyboard focus to "New order"
+// because the button that was pressed is now hidden. On wide screens the
+// form stays where it is and the browser returns focus by itself.
+async function onSuccessClosed(choice) {
+  createdOrder.value = null;
+  if (choice === 'another') {
+    await nextTick();
+    document.getElementById('order-product').focus();
+    return;
+  }
   if (window.matchMedia('(min-width: 90rem)').matches) return;
   formOpen.value = false;
   await nextTick();
@@ -93,7 +105,7 @@ const NOTICE_STYLE = {
         :class="formOpen ? 'block' : 'hidden'"
         class="md:max-w-md wide:order-last wide:block wide:w-80 wide:max-w-none wide:shrink-0"
       >
-        <OrderForm @created="onCreated" />
+        <OrderForm @created="(order) => (createdOrder = order)" />
       </aside>
 
       <section aria-label="Orders" class="flex min-w-0 flex-1 flex-col gap-3">
@@ -221,4 +233,6 @@ const NOTICE_STYLE = {
       </section>
     </div>
   </main>
+
+  <SuccessDialog :order="createdOrder" @close="onSuccessClosed" />
 </template>
