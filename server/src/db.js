@@ -21,6 +21,11 @@ const SCHEMA = `
   -- This index is stored in that same order, so SQLite can read the rows
   -- straight from it instead of scanning and sorting the whole table.
   CREATE INDEX IF NOT EXISTS idx_orders_status_due ON orders (status, due_date);
+
+  -- The "All" tab has no status filter, so the index above can't help it
+  -- (it starts with status). This one lets the All tab read orders already
+  -- sorted by due date instead of sorting the whole table on every request.
+  CREATE INDEX IF NOT EXISTS idx_orders_due ON orders (due_date);
 `;
 
 // The server and the seed script both open this file by default.

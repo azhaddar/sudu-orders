@@ -35,11 +35,14 @@ export function todayIn(timeZone, date) {
   }).format(date);
 }
 
-// The regex alone would accept 2026-02-30. JavaScript quietly rolls that
-// over to 2 March, so we convert it back and check nothing moved.
+// The regex alone would accept 2026-02-30 and 2026-13-01. JavaScript quietly
+// rolls 30 Feb over to 2 March, so we convert it back and check nothing
+// moved. Month 13 gives an invalid date, and calling toISOString() on that
+// throws, so it is checked first.
 function isRealDate(text) {
   if (typeof text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
-  return new Date(`${text}T00:00:00Z`).toISOString().slice(0, 10) === text;
+  const date = new Date(`${text}T00:00:00Z`);
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
 }
 
 // Collects every problem with a new order instead of stopping at the first,
