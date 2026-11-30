@@ -17,6 +17,21 @@ export class ApiError extends Error {
   }
 }
 
+// The login token, added to every request. The auth store sets it after
+// logging in and clears it on logout.
+let token = null;
+export function setToken(value) {
+  token = value;
+}
+
+// Called when the server answers 401 to a logged-in request (token expired
+// or no longer valid). The auth store registers what to do: log out and
+// show the login screen. Handling it here means no screen has to check.
+let sessionEnded = () => {};
+export function onSessionEnded(handler) {
+  sessionEnded = handler;
+}
+
 function unreachable() {
   const where = BASE || window.location.origin;
   return new ApiError(0, `Can't reach the API at ${where}. Is the server running?`);
@@ -27,7 +42,10 @@ async function request(path, { method = 'GET', body } = {}) {
   try {
     res = await fetch(BASE + path, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      headers: {
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
@@ -41,8 +59,14 @@ async function request(path, { method = 'GET', body } = {}) {
   // API is not running, so treat it the same as no answer.
   const data = await res.json().catch(() => null);
   if (data === null) throw unreachable();
+  // A 401 from the login form itself just means a wrong password.
+  if (res.status === 401 && path !== '/api/login') sessionEnded(data.error);
   if (!res.ok) throw new ApiError(res.status, data.error, data.fields);
   return data;
+}
+
+export function login(username, password) {
+  return request('/api/login', { method: 'POST', body: { username, password } });
 }
 
 export function listOrders({ status, q, sort, order, limit, offset }) {

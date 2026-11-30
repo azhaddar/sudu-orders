@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
 import { useOrdersStore } from '../stores/orders.js';
+import { useAuthStore } from '../stores/auth.js';
 import { SORT_OPTIONS, todayInFactory, plural } from '../format.js';
 import OrderTable from '../components/OrderTable.vue';
 import OrderForm from '../components/OrderForm.vue';
@@ -11,6 +12,7 @@ import searchIcon from '../assets/icon-search.svg';
 // The whole orders screen. It reads everything from the store and passes
 // the user's clicks to the store's actions.
 const store = useOrdersStore();
+const auth = useAuthStore();
 onMounted(() => store.load());
 
 const TABS = [
@@ -81,11 +83,17 @@ const NOTICE_STYLE = {
 
 <template>
   <header class="md:border-b md:border-line md:bg-surface">
-    <div class="mx-auto max-w-[90rem] px-4 pb-1 pt-5 md:px-12 md:py-5">
-      <h1 class="text-xl/[1.3] font-semibold md:text-title/[1.3]">Production orders</h1>
-      <p class="mt-0.5 text-meta/[1.4] text-muted">
-        Packaging line<template v-if="!store.q"> · {{ plural(store.allCount, 'order') }}</template><span class="hidden md:inline"> · times in Malaysia (UTC+8)</span>
-      </p>
+    <div class="mx-auto flex max-w-[90rem] items-start justify-between gap-4 px-4 pb-1 pt-5 md:px-12 md:py-5">
+      <div>
+        <h1 class="text-xl/[1.3] font-semibold md:text-title/[1.3]">Production orders</h1>
+        <p class="mt-0.5 text-meta/[1.4] text-muted">
+          Packaging line<template v-if="!store.q"> · {{ plural(store.allCount, 'order') }}</template><span class="hidden md:inline"> · times in Malaysia (UTC+8)</span>
+        </p>
+      </div>
+      <div class="flex shrink-0 items-center gap-3 text-meta/[1.4]">
+        <span class="hidden text-muted sm:inline">Signed in as <span class="font-medium text-ink">{{ auth.username }}</span></span>
+        <BaseButton @click="auth.logout()">Log out</BaseButton>
+      </div>
     </div>
   </header>
 

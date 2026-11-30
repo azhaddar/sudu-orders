@@ -32,13 +32,25 @@ seedOrders(db, { count: ORDERS });
 
 // Port 0 asks the system for any free port, so this can run while
 // `npm run dev` is using 3000.
-const server = createApp({ db }).listen(0);
+const auth = { secret: 'bench-secret', username: 'planner', password: 'bench-pass' };
+const server = createApp({ db, auth }).listen(0);
 await once(server, 'listening');
-const base = `http://localhost:${server.address().port}/api/orders`;
+const origin = `http://localhost:${server.address().port}`;
+const base = `${origin}/api/orders`;
+
+// Log in once, like a planner starting a shift; every timed request then
+// carries the token, so the token check is part of what is measured.
+const login = await fetch(`${origin}/api/login`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ username: auth.username, password: auth.password }),
+});
+const { token } = await login.json();
+const headers = { Authorization: `Bearer ${token}` };
 
 async function timeOne(url) {
   const start = performance.now();
-  const res = await fetch(url);
+  const res = await fetch(url, { headers });
   await res.json();
   if (!res.ok) throw new Error(`${url} answered ${res.status}`);
   return performance.now() - start;

@@ -4,11 +4,15 @@ import { makeOrderRepo } from './repos/orderRepo.js';
 import { makeOrderService } from './services/orderService.js';
 import { makeOrderController } from './controllers/orderController.js';
 import { errorHandler } from './middleware/errorHandler.js';
+import { makeAuth } from './auth.js';
 
 // Builds the app but does not start listening on a port. Tests call this
-// with an in-memory database and a fixed clock, then send requests to it
-// directly. server.js is the only place that opens a real port.
-export function createApp({ db, now }) {
+// with an in-memory database, a fixed clock and a test login, then send
+// requests to it directly. server.js is the only place that opens a real
+// port, and it decides the real login settings.
+// auth: { secret, username, password } for the demo account.
+export function createApp({ db, now, auth: authConfig }) {
+  const auth = makeAuth({ ...authConfig, now });
   const repo = makeOrderRepo(db);
   // If BUSINESS_TZ is not set, the service falls back to Asia/Kuala_Lumpur.
   const service = makeOrderService({ repo, now, timeZone: process.env.BUSINESS_TZ });
@@ -35,6 +39,13 @@ export function createApp({ db, now }) {
     res.json({ ok: true });
   });
 
+  app.post('/api/login', async (req, res) => {
+    res.json(await auth.login(req.body));
+  });
+
+  // Every orders route needs a logged-in user: production orders are
+  // company data, so even reading them is not public.
+  app.use('/api/orders', auth.requireAuth);
   app.get('/api/orders', orders.list);
   app.post('/api/orders', orders.create);
   app.patch('/api/orders/:id', orders.changeStatus);
