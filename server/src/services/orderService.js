@@ -131,11 +131,15 @@ export function makeOrderService({ repo, now = () => new Date(), timeZone = DEFA
   return {
     list(query) {
       const options = validateListQuery(query);
+      // Tab counts follow the search box but not the selected tab, so every
+      // tab can show its own number at the same time.
+      const byStatus = repo.countByStatus({ q: options.q });
       return {
         data: repo.list(options),
         total: repo.count(options),
         limit: options.limit,
         offset: options.offset,
+        counts: Object.fromEntries(STATUSES.map((status) => [status, byStatus[status] ?? 0])),
       };
     },
 

@@ -73,6 +73,17 @@ describe('GET /api/orders', () => {
     expect(res.body.data[0].id).toBe(2);
   });
 
+  it('returns a count per status that follows the search but not the status filter', async () => {
+    await addOrder({ productName: 'PKG-C1208 Corrugated Carton 12x10x8' });
+    await addOrder({ productName: 'PKG-C1612 Corrugated Carton 16x12x12' });
+    await addOrder({ productName: 'LBL-T200 Thermal Shipping Label 100x150' });
+    await request(app).patch('/api/orders/2').send({ status: 'In Progress' });
+
+    const res = await request(app).get('/api/orders?q=carton&status=Pending');
+    expect(res.body.total).toBe(1);
+    expect(res.body.counts).toEqual({ 'Pending': 1, 'In Progress': 1, 'Completed': 0 });
+  });
+
   it('refuses a page size over 100', async () => {
     const res = await request(app).get('/api/orders?limit=5000');
     expect(res.status).toBe(400);

@@ -89,6 +89,15 @@ export function makeOrderRepo(db) {
         .get(...where.params).total;
     },
 
+    // How many orders each status has, for the numbers on the status tabs.
+    // Statuses with no orders are simply missing from the result.
+    countByStatus({ q }) {
+      const where = buildWhere({ q });
+      const rows = db.prepare(`SELECT status, COUNT(*) AS total FROM orders ${where.sql} GROUP BY status`)
+        .all(...where.params);
+      return Object.fromEntries(rows.map((row) => [row.status, row.total]));
+    },
+
     insert({ productName, quantity, dueDate, now }) {
       const row = db.prepare(`
         INSERT INTO orders (product_name, quantity, due_date, created_at, updated_at)
