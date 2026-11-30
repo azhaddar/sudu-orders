@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { listOrders, createOrder, updateOrderStatus } from '../api.js';
+import { formatOrderId } from '../format.js';
 
 // Each load gets a number. If the user types quickly in the search box,
 // an older, slower answer can arrive after a newer one; only the answer to
@@ -108,11 +109,14 @@ export const useOrdersStore = defineStore('orders', {
     async create(input) {
       try {
         const order = await createOrder(input);
-        this.notice = { kind: 'success', text: `Order #${order.id} created as ${order.status}.` };
+        this.notice = { kind: 'success', text: `Order ${formatOrderId(order.id)} created as ${order.status}.` };
         await this.load();
         return null;
       } catch (err) {
-        this.notice = { kind: 'error', text: err.message };
+        // Field problems are shown next to each field already. The message
+        // bar is only for errors that don't belong to a field, like the
+        // server being unreachable.
+        if (!err.fields) this.notice = { kind: 'error', text: err.message };
         return err.fields ?? {};
       }
     },
@@ -121,9 +125,11 @@ export const useOrdersStore = defineStore('orders', {
       this.busyId = order.id;
       try {
         const updated = await updateOrderStatus(order.id, status);
-        this.notice = { kind: 'success', text: `Order #${updated.id} is now ${updated.status}.` };
+        this.notice = { kind: 'success', text: `Order ${formatOrderId(updated.id)} is now ${updated.status}.` };
       } catch (err) {
-        this.notice = { kind: 'error', text: err.message };
+        // 409 means the screen was out of date, not that something broke,
+        // so it gets the softer warning colour.
+        this.notice = { kind: err.status === 409 ? 'conflict' : 'error', text: err.message };
       } finally {
         this.busyId = null;
       }
