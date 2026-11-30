@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+/* Design tokens from the Figma file. Tailwind turns each one into classes,
+   e.g. --color-accent gives bg-accent, text-accent and border-accent. */
+@theme {
+  /* Remove Tailwind's built-in colour palette so only the design's colours
+     can be used. A class like bg-blue-500 simply won't exist. */
+  --color-*: initial;
+
+  --color-ink: #1B1F24;        /* main text */
+  --color-muted: #5A6371;      /* secondary text */
+  --color-line: #D9DCE1;       /* borders */
+  --color-surface: #FFFFFF;    /* cards, table, form */
+  --color-canvas: #F4F5F6;     /* page background */
+  --color-accent: #0E5A5A;     /* primary buttons, links, focus */
+  --color-accent-ink: #FFFFFF; /* text on accent */
+  --color-danger: #B42318;
+  --color-danger-bg: #FDECEA;
+
+  /* Status badges. Priority reuses these: Medium looks like In Progress,
+     Low looks like Pending. */
+  --color-pending-bg: #EDEFF2;
+  --color-pending-fg: #3B4552;
+  --color-progress-bg: #FFF2CC;
+  --color-progress-fg: #7A4E00;
+  --color-done-bg: #E1F2E6;
+  --color-done-fg: #1D6436;
+  --color-high-bg: #FDECEA;
+  --color-high-fg: #A3241B;
+
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  /* Order IDs, SKUs and quantities: every digit is the same width,
+     so numbers line up down a column. */
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* Small corners, as in the design. */
+  --radius-sm: 3px;
+  --radius-md: 4px;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
