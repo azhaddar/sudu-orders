@@ -1,8 +1,16 @@
-import { openDb } from './db.js';
+import { openDb, DB_PATH } from './db.js';
 import { createApp } from './app.js';
+import { makeOrderRepo } from './repos/orderRepo.js';
+import { seedOrders } from '../seed.js';
 
 const port = Number(process.env.PORT ?? 3000);
-const db = openDb(process.env.DB_PATH ?? './data/orders.db');
+const db = openDb(DB_PATH);
+
+// The free hosting plan wipes the database file on every restart. Refill it
+// with the demo orders so the live demo never opens on an empty table.
+if (process.env.NODE_ENV === 'production' && makeOrderRepo(db).count({}) === 0) {
+  console.log(`Empty database: added ${seedOrders(db)} demo orders.`);
+}
 
 const server = createApp({ db }).listen(port, () => {
   console.log(`API listening on http://localhost:${port}`);

@@ -23,6 +23,9 @@ const SCHEMA = `
   CREATE INDEX IF NOT EXISTS idx_orders_status_due ON orders (status, due_date);
 `;
 
+// The server and the seed script both open this file by default.
+export const DB_PATH = process.env.DB_PATH ?? './data/orders.db';
+
 // Pass ':memory:' to get a database that only lives in RAM.
 // Tests use it so they never touch the real data file.
 export function openDb(path) {

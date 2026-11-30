@@ -17,6 +17,8 @@ export const ALLOWED = {
 
 export const SORT_KEYS = ['id', 'productName', 'quantity', 'dueDate', 'status'];
 
+export const DEFAULT_TIME_ZONE = 'Asia/Kuala_Lumpur';
+
 const MAX_QUANTITY = 1_000_000;
 const MAX_NAME_LENGTH = 100;
 const MAX_SEARCH_LENGTH = 50;
@@ -122,7 +124,7 @@ export function validateListQuery(query = {}) {
 
 // repo: the order repository. now: returns the current time; tests pass a
 // fixed clock so date rules give the same answer every run.
-export function makeOrderService({ repo, now = () => new Date(), timeZone = 'Asia/Kuala_Lumpur' }) {
+export function makeOrderService({ repo, now = () => new Date(), timeZone = DEFAULT_TIME_ZONE }) {
   return {
     list(query) {
       const options = validateListQuery(query);
