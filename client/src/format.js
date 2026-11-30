@@ -50,6 +50,12 @@ export function dueHint({ dueDate, status }, today) {
   return { text: `${plural(-days, 'day')} overdue`, overdue: true };
 }
 
+// Shown when hovering a priority badge, so anyone can see how the score
+// was made: "Due date 70 + quantity 10 = 80 of 100".
+export function priorityExplained({ score, points }) {
+  return `Due date ${points.dueDate} + quantity ${points.quantity} = ${score} of 100`;
+}
+
 // Badge colours. Priority reuses the status colours on purpose: Medium looks
 // like In Progress and Low looks like Pending, as in the design.
 export const STATUS_TONE = { 'Pending': 'pending', 'In Progress': 'progress', 'Completed': 'done' };
@@ -68,4 +74,6 @@ export const SORT_OPTIONS = [
   { sort: 'productName', order: 'desc', label: 'Product, Z–A' },
   { sort: 'status', order: 'asc', label: 'Status, Pending first' },
   { sort: 'status', order: 'desc', label: 'Status, Completed first' },
+  { sort: 'priority', order: 'desc', label: 'Priority, highest first' },
+  { sort: 'priority', order: 'asc', label: 'Priority, lowest first' },
 ];

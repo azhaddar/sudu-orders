@@ -1,8 +1,11 @@
 import { HttpError } from '../errors.js';
+import { priority } from '../priority.js';
 
-// All the business rules live in this file: what counts as a valid order,
-// and which status changes are allowed. It never touches SQL or HTTP, so
-// the rules can be tested directly without a server or a database.
+// The business rules live in this file: what counts as a valid order and
+// which status changes are allowed. (The priority scorecard has its own
+// file, ../priority.js, because the repository reads it too.) Nothing here
+// touches SQL or HTTP, so the rules can be tested directly without a server
+// or a database.
 
 export const STATUSES = ['Pending', 'In Progress', 'Completed'];
 
@@ -15,7 +18,7 @@ export const ALLOWED = {
   'Completed': [],
 };
 
-export const SORT_KEYS = ['id', 'productName', 'quantity', 'dueDate', 'status'];
+export const SORT_KEYS = ['id', 'productName', 'quantity', 'dueDate', 'status', 'priority'];
 
 export const DEFAULT_TIME_ZONE = 'Asia/Kuala_Lumpur';
 
@@ -29,10 +32,16 @@ const MAX_LIMIT = 100;
 // is still yesterday in UTC, so "is this due date in the past?" must use the
 // factory's own calendar date. The en-CA format happens to be YYYY-MM-DD,
 // which is the same format we store.
+// Creating an Intl.DateTimeFormat is slow compared with using one, so each
+// time zone's formatter is made once and kept.
+const dateFormatters = new Map();
 export function todayIn(timeZone, date) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
-  }).format(date);
+  if (!dateFormatters.has(timeZone)) {
+    dateFormatters.set(timeZone, new Intl.DateTimeFormat('en-CA', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    }));
+  }
+  return dateFormatters.get(timeZone).format(date);
 }
 
 // The regex alone would accept 2026-02-30 and 2026-13-01. JavaScript quietly
@@ -128,14 +137,22 @@ export function validateListQuery(query = {}) {
 // repo: the order repository. now: returns the current time; tests pass a
 // fixed clock so date rules give the same answer every run.
 export function makeOrderService({ repo, now = () => new Date(), timeZone = DEFAULT_TIME_ZONE }) {
+  // The score depends on today's date, so it is worked out each time an
+  // order is sent out, never stored (a stored score would be wrong tomorrow).
+  const today = () => todayIn(timeZone, now());
+  const withPriority = (order, day = today()) => ({ ...order, priority: priority(order, day) });
+
   return {
     list(query) {
       const options = validateListQuery(query);
+      // One date for the whole request: used for sorting by priority and
+      // for every order's score, so they can't disagree around midnight.
+      const day = today();
       // Tab counts follow the search box but not the selected tab, so every
       // tab can show its own number at the same time.
       const byStatus = repo.countByStatus({ q: options.q });
       return {
-        data: repo.list(options),
+        data: repo.list({ ...options, today: day }).map((order) => withPriority(order, day)),
         total: repo.count(options),
         limit: options.limit,
         offset: options.offset,
@@ -148,7 +165,7 @@ export function makeOrderService({ repo, now = () => new Date(), timeZone = DEFA
       const order = validateNewOrder(input, todayIn(timeZone, time));
       // New orders always start as Pending. The database default sets it,
       // and the client has no way to choose a different starting status.
-      return repo.insert({ ...order, now: time.toISOString() });
+      return withPriority(repo.insert({ ...order, now: time.toISOString() }));
     },
 
     changeStatus(id, status) {
@@ -172,7 +189,7 @@ export function makeOrderService({ repo, now = () => new Date(), timeZone = DEFA
       if (!updated) {
         throw new HttpError(409, `Order #${id} was changed by someone else. Reload and try again.`);
       }
-      return updated;
+      return withPriority(updated);
     },
   };
 }

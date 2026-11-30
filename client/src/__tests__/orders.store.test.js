@@ -34,6 +34,13 @@ describe('orders store', () => {
     expect(store.order).toBe('desc');
   });
 
+  it('starts the priority column with the most urgent orders first', async () => {
+    await store.setSort('priority');
+    expect([store.sort, store.order]).toEqual(['priority', 'desc']);
+    await store.setSort('priority');
+    expect(store.order).toBe('asc');
+  });
+
   it('ignores an older answer that arrives after a newer one', async () => {
     let answerSlowRequest;
     listOrders

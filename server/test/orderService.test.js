@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   validateNewOrder, validateListQuery, makeOrderService, todayIn,
 } from '../src/services/orderService.js';
+import { priority } from '../src/priority.js';
 
 // These tests check the business rules on their own: no database, no HTTP.
 // Where the service needs a repository, a small fake object stands in for it.
@@ -65,6 +66,36 @@ describe('validateNewOrder', () => {
   it('reports every bad field at once, even with no body', () => {
     const err = errorFrom(() => validateNewOrder(undefined, TODAY));
     expect(Object.keys(err.fields).sort()).toEqual(['dueDate', 'productName', 'quantity']);
+  });
+});
+
+describe('priority', () => {
+  // Today is 1 Dec, so dueIn(3) means 4 Dec.
+  const dueIn = (days) => new Date(Date.parse(TODAY) + days * 86_400_000).toISOString().slice(0, 10);
+  const open = (days, quantity) => ({ status: 'Pending', dueDate: dueIn(days), quantity });
+
+  it('adds due date points and quantity points, then picks the label', () => {
+    expect(priority(open(-2, 3000), TODAY)).toEqual({ score: 80, label: 'High', points: { dueDate: 70, quantity: 10 } });
+    expect(priority(open(3, 2400), TODAY)).toEqual({ score: 35, label: 'Medium', points: { dueDate: 25, quantity: 10 } });
+    expect(priority(open(20, 12_000), TODAY)).toEqual({ score: 30, label: 'Medium', points: { dueDate: 0, quantity: 30 } });
+    expect(priority(open(14, 800), TODAY)).toEqual({ score: 15, label: 'Low', points: { dueDate: 15, quantity: 0 } });
+  });
+
+  it('ranks a small order due tomorrow above a big one three weeks away', () => {
+    expect(priority(open(1, 300), TODAY).score).toBeGreaterThan(priority(open(20, 12_000), TODAY).score);
+  });
+
+  it('changes band exactly at the edges', () => {
+    expect(priority(open(0, 0), TODAY).points.dueDate).toBe(60);
+    expect(priority(open(7, 0), TODAY).points.dueDate).toBe(25);
+    expect(priority(open(8, 0), TODAY).points.dueDate).toBe(15);
+    expect(priority(open(15, 0), TODAY).points.dueDate).toBe(0);
+    expect(priority(open(30, 9_999), TODAY).points.quantity).toBe(20);
+    expect(priority(open(30, 10_000), TODAY).points.quantity).toBe(30);
+  });
+
+  it('gives no priority to completed orders', () => {
+    expect(priority({ ...open(-2, 20_000), status: 'Completed' }, TODAY)).toBeNull();
   });
 });
 

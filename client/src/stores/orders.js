@@ -84,11 +84,13 @@ export const useOrdersStore = defineStore('orders', {
     },
 
     // Desktop column headers: clicking the active column flips the
-    // direction, clicking a new column sorts it ascending.
+    // direction, clicking a new column sorts it ascending, except Priority,
+    // where people want the most urgent orders first.
     // The mobile "Sort by" menu passes the direction itself.
     setSort(sort, order) {
       if (order) this.order = order;
-      else this.order = this.sort === sort && this.order === 'asc' ? 'desc' : 'asc';
+      else if (this.sort === sort) this.order = this.order === 'asc' ? 'desc' : 'asc';
+      else this.order = sort === 'priority' ? 'desc' : 'asc';
       this.sort = sort;
       this.offset = 0;
       return this.load();

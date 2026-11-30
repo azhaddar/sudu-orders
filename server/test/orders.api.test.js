@@ -3,6 +3,7 @@ import request from 'supertest';
 import { openDb } from '../src/db.js';
 import { createApp } from '../src/app.js';
 import { makeOrderRepo } from '../src/repos/orderRepo.js';
+import { seedOrders } from '../seed.js';
 
 // These tests send real HTTP requests through the whole stack
 // (controller -> service -> repository -> SQLite). supertest calls the app
@@ -30,6 +31,15 @@ describe('POST /api/orders', () => {
     const res = await addOrder();
     expect(res.status).toBe(201);
     expect(res.body).toMatchObject({ id: 1, status: 'Pending', quantity: 5000, dueDate: '2026-12-04' });
+  });
+
+  it('works out the priority from the Malaysian date and drops it once completed', async () => {
+    // Due 4 Dec, today 1 Dec in KL: 3 days left (25) + 5,000 units (20) = 45.
+    expect((await addOrder()).body.priority).toEqual({ score: 45, label: 'Medium', points: { dueDate: 25, quantity: 20 } });
+
+    await request(app).patch('/api/orders/1').send({ status: 'In Progress' });
+    const done = await request(app).patch('/api/orders/1').send({ status: 'Completed' });
+    expect(done.body.priority).toBeNull();
   });
 
   it('returns 400 with a message per field', async () => {
@@ -105,6 +115,23 @@ describe('GET /api/orders', () => {
     expect(res.body.data.map((o) => o.quantity)).toEqual([20_000, 5000, 300]);
 
     expect((await request(app).get('/api/orders?sort=password')).status).toBe(400);
+  });
+
+  it('sorts every page by priority, in the same order as the score shown on each order', async () => {
+    // The database sorts with its own copy of the scorecard (SQL); the score
+    // on each order comes from priority.js. If the two ever disagree, the
+    // scores across pages stop being in order and this test fails.
+    // 300 random orders cover every due-date and quantity band.
+    seedOrders(db, { count: 300, now: NOW });
+    const scores = [];
+    for (let offset = 0; offset < 300; offset += 100) {
+      const res = await request(app).get(`/api/orders?sort=priority&order=desc&limit=100&offset=${offset}`);
+      scores.push(...res.body.data.map((o) => o.priority?.score ?? -1));
+    }
+    expect(scores).toHaveLength(300);
+    expect(scores).toEqual([...scores].sort((a, b) => b - a));
+    // Completed orders (no score) come last.
+    expect(scores.at(-1)).toBe(-1);
   });
 
   it('searches by SKU fragment, by #id, and together with the status filter', async () => {

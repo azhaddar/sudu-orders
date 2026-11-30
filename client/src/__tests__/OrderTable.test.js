@@ -7,7 +7,8 @@ import OrderTable from '../components/OrderTable.vue';
 
 const ORDERS = [
   { id: 2, productName: 'LBL-T200 Thermal Shipping Label 100x150', quantity: 20000, status: 'Pending', dueDate: '2026-12-02' },
-  { id: 4, productName: 'PKG-C1612 Corrugated Carton 16x12x12', quantity: 3000, status: 'In Progress', dueDate: '2026-11-28' },
+  { id: 4, productName: 'PKG-C1612 Corrugated Carton 16x12x12', quantity: 3000, status: 'In Progress', dueDate: '2026-11-28',
+    priority: { score: 80, label: 'High', points: { dueDate: 70, quantity: 10 } } },
   { id: 7, productName: 'TAP-F48 Fragile Printed Tape 48mm', quantity: 1200, status: 'Completed', dueDate: '2026-11-25' },
 ];
 
@@ -28,6 +29,8 @@ describe('OrderTable', () => {
     expect(rows[0].text()).toContain('LBL-T200');
     expect(rows[0].text()).toContain('20,000');
     expect(rows[1].text()).toContain('3 days overdue');
+    const badge = rows[1].findAll('span').find((s) => s.text() === 'High');
+    expect(badge.attributes('title')).toBe('Due date 70 + quantity 10 = 80 of 100');
     expect(rows[2].text()).toContain('Final');
     expect(rows[2].findAll('button')).toHaveLength(0);
   });

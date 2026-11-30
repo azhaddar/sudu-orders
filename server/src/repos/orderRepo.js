@@ -1,6 +1,20 @@
+import { DUE_DATE_POINTS, QUANTITY_POINTS } from '../priority.js';
+
 // This is the only file that knows about SQL. The service above it works
 // with plain objects, so moving to PostgreSQL later means rewriting this
 // file and nothing else.
+
+// The priority scorecard from ../priority.js, written as SQL so the database
+// can sort every order by priority, not just the 20 on one page. It is built
+// from the same tables, so the score used for sorting always matches the one
+// shown on screen (a test checks this). The numbers come from our own code,
+// never from the request, so putting them into the SQL text is safe.
+// days_left is worked out once per row in list() below. Completed orders
+// get -1 so they sort below every open order.
+const PRIORITY_SQL = `CASE WHEN status = 'Completed' THEN -1 ELSE
+  (CASE ${DUE_DATE_POINTS.map((b) => `WHEN days_left <= ${b.upToDays} THEN ${b.points}`).join(' ')} ELSE 0 END)
+  + (CASE ${QUANTITY_POINTS.map((b) => `WHEN quantity >= ${b.atLeast} THEN ${b.points}`).join(' ')} ELSE 0 END)
+END`;
 
 // Column names can't be sent as bound parameters (the "?" placeholders),
 // so sorting has to put them into the SQL text. To keep that safe, the user
@@ -13,6 +27,7 @@ const SORT_SQL = {
   // Sort by where the order is in the workflow, not alphabetically
   // (alphabetical would put Completed first).
   status: "CASE status WHEN 'Pending' THEN 0 WHEN 'In Progress' THEN 1 ELSE 2 END",
+  priority: PRIORITY_SQL,
 };
 
 // The database uses snake_case; the API and the Vue app use camelCase.
@@ -65,7 +80,8 @@ function buildWhere({ status, q }) {
 
 export function makeOrderRepo(db) {
   return {
-    list({ status, q, sort = 'dueDate', order = 'asc', limit, offset }) {
+    // today (YYYY-MM-DD) is only needed when sorting by priority.
+    list({ status, q, sort = 'dueDate', order = 'asc', limit, offset, today }) {
       const column = SORT_SQL[sort];
       // The service already checks these, so reaching this line means a bug
       // in our own code, not bad user input.
@@ -73,14 +89,23 @@ export function makeOrderRepo(db) {
         throw new Error(`Invalid sort: ${sort} ${order}`);
       }
 
+      // Sorting by priority needs each order's days left. Work it out once
+      // per row here, with today as a bound parameter. Every other sort reads
+      // the table directly, so the due-date indexes keep working for them.
+      const byPriority = sort === 'priority';
+      const from = byPriority
+        ? '(SELECT *, CAST(julianday(due_date) - julianday(?) AS INTEGER) AS days_left FROM orders)'
+        : 'orders';
+
       const where = buildWhere({ status, q });
       // id is added as a tie-breaker. Without it, orders with the same due
       // date can swap places between page 1 and page 2, so one shows twice
       // and another never shows.
-      const sql = `SELECT * FROM orders ${where.sql}
+      const sql = `SELECT * FROM ${from} ${where.sql}
                    ORDER BY ${column} ${order}, id ${order}
                    LIMIT ? OFFSET ?`;
-      return db.prepare(sql).all(...where.params, limit, offset).map(toOrder);
+      const params = [...(byPriority ? [today] : []), ...where.params, limit, offset];
+      return db.prepare(sql).all(...params).map(toOrder);
     },
 
     count({ status, q }) {

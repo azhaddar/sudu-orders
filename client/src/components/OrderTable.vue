@@ -4,7 +4,7 @@ import AppBadge from './AppBadge.vue';
 import OrderActions from './OrderActions.vue';
 import {
   formatOrderId, splitProduct, formatQuantity, formatDate, dueHint,
-  STATUS_TONE, PRIORITY_TONE, SORT_OPTIONS,
+  STATUS_TONE, PRIORITY_TONE, SORT_OPTIONS, priorityExplained,
 } from '../format.js';
 
 // Shows one page of orders: a real <table> on wide screens and a list of
@@ -28,6 +28,7 @@ const SORTABLE = [
   { key: 'quantity', label: 'Qty', width: 'w-[5.75rem] text-right' },
   { key: 'dueDate', label: 'Due date', width: 'w-[8.875rem]' },
   { key: 'status', label: 'Status', width: 'w-[7.75rem]' },
+  { key: 'priority', label: 'Priority', width: 'w-[7rem]' },
 ];
 
 // Work out the display text once per order instead of in every template line.
@@ -80,7 +81,6 @@ function ariaSort(key) {
               {{ col.label }}<span class="text-xs" aria-hidden="true">{{ arrow(col.key) }}</span>
             </button>
           </th>
-          <th scope="col" class="w-[7rem] px-1.5 py-2.5 text-caption/[1.4] font-medium uppercase text-muted">Priority</th>
           <th scope="col" class="w-[11.875rem] px-1.5 py-2.5 pr-4 text-caption/[1.4] font-medium uppercase text-muted">Action</th>
         </tr>
       </thead>
@@ -103,7 +103,7 @@ function ariaSort(key) {
             <AppBadge :tone="STATUS_TONE[row.status]">{{ row.status }}</AppBadge>
           </td>
           <td class="px-1.5 py-3">
-            <AppBadge v-if="row.priority" :tone="PRIORITY_TONE[row.priority.label]">{{ row.priority.label }}</AppBadge>
+            <AppBadge v-if="row.priority" :tone="PRIORITY_TONE[row.priority.label]" :title="priorityExplained(row.priority)">{{ row.priority.label }}</AppBadge>
             <span v-else class="text-sm text-muted">—<span class="sr-only">No priority</span></span>
           </td>
           <td class="py-3 pl-1.5 pr-4">
@@ -128,7 +128,7 @@ function ariaSort(key) {
     >
       <div class="flex items-center gap-2">
         <span class="flex-1 font-mono text-meta/[1.4] font-medium">{{ row.displayId }}</span>
-        <AppBadge v-if="row.priority" :tone="PRIORITY_TONE[row.priority.label]">{{ row.priority.label }}</AppBadge>
+        <AppBadge v-if="row.priority" :tone="PRIORITY_TONE[row.priority.label]" :title="priorityExplained(row.priority)">{{ row.priority.label }}</AppBadge>
         <AppBadge :tone="STATUS_TONE[row.status]">{{ row.status }}</AppBadge>
       </div>
       <div>

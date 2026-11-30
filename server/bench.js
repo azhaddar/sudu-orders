@@ -22,6 +22,7 @@ const SCENARIOS = [
   ['All tab, page 1', ''],
   ['All tab, offset 9,000', '?offset=9000'],
   ['Sorted by quantity', '?sort=quantity&order=desc'],
+  ['Sorted by priority', '?sort=priority&order=desc'],
   ['Search "carton"', '?q=carton'],
 ];
 
