@@ -96,7 +96,7 @@ All optional locally. The defaults are shown.
 
 ## For non-technical readers
 
-A packaging factory takes in many orders at once, each with its own quantity and deadline. Today someone has to keep checking which orders are late, which are due this week and which are already done, usually in a spreadsheet or a chat group. This dashboard keeps every production order in one place, with its status always up to date, and it does the routine sorting for the planner: every open order gets a High, Medium or Low priority worked out from how soon it is due and how big it is, and the list can be sorted by it. That is one small, repetitive decision the system now makes on its own, and the same rules could later run automatically when SuDu's agent turns a customer request into an order. The priority rules are simple enough for a supervisor to check by hand, so people can trust and adjust them instead of treating them as a black box.
+SuDu AI aims to automate 80% of a factory's routine operations, and keeping track of production orders is mostly routine work. A packaging factory takes in many orders at once, each with its own quantity and deadline. Today someone has to keep checking which orders are late, which are due this week and which are already done, usually in a spreadsheet or a chat group. This dashboard keeps every production order in one place, with its status always up to date, and it does the routine sorting for the planner: every open order gets a High, Medium or Low priority worked out from how soon it is due and how big it is, and the list can be sorted by it. That is one small, repetitive decision the system now makes on its own, and the same rules could later run automatically when SuDu's agent turns a customer request into an order, so the planner only steps in for the exceptions. The priority rules are simple enough for a supervisor to check by hand, so people can trust and adjust them instead of treating them as a black box.
 
 ## Tech choices
 
@@ -109,6 +109,7 @@ A packaging factory takes in many orders at once, each with its own quantity and
 | **SQLite through `node:sqlite`** | Recommended by the task, and built into Node 24: a reviewer installs nothing. All SQL sits in one repository file, so moving to PostgreSQL means rewriting that file only. |
 | **Vitest** | One test runner for both server and client, with a Jest-style API and native ES modules. |
 | **`jose` for JWT, `scrypt` for the password** | A maintained JWT library rather than hand-made signing; `scrypt` is Node's built-in slow password hash. |
+| **Smaller tools** | Vite is Vue's official build tool and dev server. `cors` is the standard Express middleware that lets the dashboard's domain call the API; it is only switched on when `CORS_ORIGIN` is set. supertest sends real HTTP requests to the app without opening a port. Vue Test Utils mounts components in tests, and jsdom gives them a browser-like page inside Node. |
 | **Render + Vercel** | Free tiers. The API needs a long-running Node process (Render); the dashboard is static files (Vercel). |
 
 ## Architecture
@@ -145,6 +146,8 @@ client/
   src/  App.vue  main.js  api.js  format.js  style.css
         views/  components/  stores/  __tests__/
 ```
+
+**Database schema and seed data.** `server/src/db.js` creates one `orders` table when the server starts: `id`, `product_name`, `quantity` (CHECK above 0), `status` (CHECK one of Pending, In Progress, Completed), `due_date`, `created_at` and `updated_at`, plus the indexes `(status, due_date)` and `(due_date)`. The CHECK rules repeat the service's validation so bad data cannot get in even by another route. `server/seed.js` adds the 15 demo orders, with due dates counted from today so the demo always looks current.
 
 ## API
 
@@ -236,6 +239,16 @@ In the order each step would be needed:
 4. **More traffic than one server:** several API instances behind a load balancer, using the health check.
 5. **Other systems need order changes** (inventory, scheduling, invoicing): publish `OrderCreated` and `OrderStatusChanged` events to a queue and split orders into its own service. The service and repository move together; the controller stays thin.
 6. **Many people watching live:** push updates over WebSocket or Server-Sent Events instead of reloading.
+
+### Splitting into services
+
+Step 5 in more detail. Orders would become their own service: today's `orderService`, `orderRepo` and `priority.js`, with a PostgreSQL database that no other service reads directly. The rest of the ERP would talk to it in two ways:
+
+- **Requests that need an answer now**, such as creating an order or changing its status, go through its HTTP API behind an API gateway, which also checks the login token once for every service.
+- **Events for everything else.** After a change is saved, the order service publishes `OrderCreated` or `OrderStatusChanged` to a message queue such as RabbitMQ or Kafka. Inventory can reserve materials, scheduling can plan machine time and invoicing can bill completed orders, each at its own pace. If one of them is down, orders keep working and the events wait in the queue.
+- **No lost events.** If the order is saved but the publish fails, the other services would never hear about it. So the order and its event are saved in the same database transaction, and a small worker sends saved events to the queue afterwards (the outbox pattern).
+
+The code is already split along this line: the controller only handles HTTP, and the service has no HTTP or SQL in it. Moving orders out is mostly packaging and wiring, not a rewrite.
 
 ## Known limitations
 
