@@ -22,7 +22,7 @@ The live API runs on a free Render instance that sleeps when idle. The first req
 10. [Known limitations](#known-limitations)
 11. [Assumptions](#assumptions)
 12. [Deployment](#deployment)
-13. [AI usage log](#ai-usage-log)
+13. [AI Usage Log](#ai-usage-log)
 
 ## Run it locally
 
@@ -270,7 +270,7 @@ In the order each step would be needed:
 
 Both redeploy on every push to `main`. With `NODE_ENV=production` and an empty database, the server adds the 15 demo orders on start.
 
-## AI usage log
+## AI Usage Log
 
 I built this with Claude (Anthropic) through Claude Code as a pair programmer. Planning (stack, layers, API, scalability, UI in Figma) was done with Claude before the build. During the build I worked one piece at a time: Claude wrote a piece and explained it, ran it, and I reviewed it before the next. I asked for changes when something did not fit, and I made the product decisions. All code was read before it was committed. The full log, with every prompt and what I changed, is in [AI_LOG.md](AI_LOG.md); below are the exchanges that changed the result.
 
