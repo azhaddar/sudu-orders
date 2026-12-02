@@ -22,7 +22,6 @@ The live API runs on a free Render instance that sleeps when idle. The first req
 10. [Known limitations](#known-limitations)
 11. [Assumptions](#assumptions)
 12. [Deployment](#deployment)
-13. [AI Usage Log](#ai-usage-log)
 
 ## Run it locally
 
@@ -282,21 +281,3 @@ The code is already split along this line: the controller only handles HTTP, and
 | Dashboard | Vercel, Hobby | Root `client`, Vite preset, `VITE_API_URL=https://sudu-orders-api.onrender.com` |
 
 Both redeploy on every push to `main`. With `NODE_ENV=production` and an empty database, the server adds the 15 demo orders on start.
-
-## AI Usage Log
-
-I built this with Claude (Anthropic) through Claude Code as a pair programmer. Planning (stack, layers, API, scalability, UI in Figma) was done with Claude before the build. During the build I worked one piece at a time: Claude wrote a piece and explained it, ran it, and I reviewed it before the next. I asked for changes when something did not fit, and I made the product decisions. All code was read before it was committed. The full log, with every prompt and what I changed, is in [AI_LOG.md](AI_LOG.md); below are the exchanges that changed the result.
-
-| My prompt (exact) | What the AI did | What I changed or decided |
-|---|---|---|
-| "Today's goal: Monday's build slice — server scaffold, db schema + index + WAL, repo/service/controller, validation + errors, seed data." | Built the server in six reviewed pieces, each checked with a throwaway script | Approved each piece; chose to record AI use in this log rather than as co-author lines in every commit |
-| "for comment, the purpose of the comment for understandment, make the commented word is not too ai-slops" | Rewrote the comments to say why the code exists, in plain sentences | Set this as the rule for every file |
-| "next, make the ui layout/components responsive yea" | Read the Figma file and built the table, cards, form, filters, search and states, then checked them in a browser at several widths | Reviewed in my own browser |
-| "control chrome find it yourself what went wrong" | Measured the page in my Chrome: my browser font size is set to Large, and fixed pixel column widths were cutting off the Action column | Fix: sizes in `rem` so the layout scales with the font setting |
-| "try 2 column cards, i wanna see" | Showed tablets with two columns of cards | Kept two columns on tablets |
-| "yes build it but before building, are you sure to go with this calculation?if yes, why? is there any other algorithm or calculcation that are more efficient that we can use and the same time employer can understood why" | Admitted its weighted formula was hard to justify, compared five methods including Critical Ratio, and looked up real uses of points scorecards | Chose the points scorecard and its bands |
-| "add sorting for priority" | Moved the bands into one file used by both the score and a SQL `CASE`, added a 300-order test, and while benchmarking found a slowdown it had introduced (a date formatter created per order) | Approved; the fix made every list request faster |
-| "before that, finish this first could you add Animated Success Checkmark inside a Confirmation Modal (or Success State). when success creating the order" | Built it on the native `<dialog>`, with reduced-motion support; testing found keyboard focus was lost after closing | Focus fix approved; chose to close the form after saving on smaller screens |
-| JWT login: "proceed" (on its recommendation) | Built login with `scrypt` and `jose`, tests for common token attacks, and production checks for missing secrets | Agreed that viewing orders should also need a login |
-
-Mistakes the AI made that tests or review caught: a crash on month 13 found by the first test run, a counting error in one of its own tests, a comment claiming a speed it had not measured, a stale-focus bug in the dialog, and one test run that briefly created an empty local database file (deleted).
